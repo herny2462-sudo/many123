@@ -26,6 +26,16 @@ export const CAMPANAS = [
     privado:
       "¡Hola! 👋 Gracias por interesarte en HESGMARKETING.\n\nAquí tienes la guía gratuita «5 ayudantes con Claude para tu negocio».\n\n📘 DESCARGA TU GUÍA AQUÍ:\n{enlace}\n\nEmpieza por uno solo: la tarea que más se repite en tu negocio.\n¡Gracias por seguir HESGMARKETING!",
   },
+  {
+    id: "que-suene-a-ti",
+    nombre: "Guía gratis · Que suene a ti",
+    guia: "/campanas/que-suene-a-ti/guia-hesgmarketing-que-suene-a-ti.pdf",
+    palabra: "GUÍA",
+    publico:
+      "¡Gracias por tu interés! Te hemos enviado un mensaje privado con la guía. 😊",
+    privado:
+      "¡Hola! 👋 Gracias por interesarte en HESGMARKETING.\n\nAquí tienes la guía gratuita «Que suene a ti».\n\n📘 DESCARGA TU GUÍA AQUÍ:\n{enlace}\n\nEmpieza por buscar tres mensajes que hayas escrito tú.\n¡Gracias por seguir HESGMARKETING!",
+  },
 ] as const;
 
 export type Campana = (typeof CAMPANAS)[number];

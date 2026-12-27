@@ -90,6 +90,18 @@ export default function Sidebar({
               </Link>
             );
           })}
+          <Link
+            href="/panel-hesg"
+            onClick={onClose}
+            aria-current={pathname === "/panel-hesg" ? "page" : undefined}
+            className={`block px-3 py-2.5 rounded text-sm ${
+              pathname === "/panel-hesg"
+                ? "bg-surface-hover text-foreground font-medium"
+                : "text-muted hover:text-foreground hover:bg-surface-hover"
+            }`}
+          >
+            Panel HESG
+          </Link>
         </nav>
 
         <div className="px-5 py-4 border-t border-border">

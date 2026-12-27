@@ -25,12 +25,19 @@ export type Modo = "apagada" | "pruebas" | "activa";
 export const PALABRA_PRUEBA = "PRUEBAHESG";
 /** Instagram admite 1.000 bytes por mensaje: los emojis y tildes ocupan más. */
 export const MAX_BYTES = 1000;
+/** El sistema recorta ahí el texto de los mensajes con botón. */
+export const MAX_SEGUIR = 640;
+export const BOTON_SEGUIR = "Ya te sigo ✅";
+export const TEXTO_SEGUIR =
+  "¡Hola! 👋 Tu guía gratuita está lista.\n\nEl contenido lo comparto con mis seguidores. Si todavía no me sigues, entra en mi perfil y pulsa «Seguir».\n\nDespués, toca este botón y te la envío. Si acabas de seguirme, puede tardar un minuto.";
 
 export interface Ajustes {
   palabra: string;
   privado: string;
   publico: string;
   enlace: string;
+  soloSeguidores: boolean;
+  avisoSeguir: string;
   postId: string | null;
   postUrl: string | null;
 }
@@ -42,6 +49,8 @@ interface Guardada {
   publicReplyMessage: string | null;
   postId: string | null;
   postUrl: string | null;
+  requireFollow: boolean;
+  followPromptMessage: string | null;
   isActive: boolean;
 }
 
@@ -66,6 +75,8 @@ export function leerAjustes(c: Guardada): Ajustes {
     privado: enlace ? c.dmMessage.replaceAll(enlace, "{enlace}") : c.dmMessage,
     publico: c.publicReplyMessage ?? "",
     enlace,
+    soloSeguidores: c.requireFollow,
+    avisoSeguir: c.followPromptMessage || TEXTO_SEGUIR,
     postId: c.postId,
     postUrl: c.postUrl,
   };
@@ -83,6 +94,8 @@ export function revisar(a: Ajustes): string[] {
   if (url?.protocol !== "https:") fallos.push("El enlace de la guía debe empezar por https://");
   if (new TextEncoder().encode(componerPrivado(a.privado, a.enlace)).length > MAX_BYTES)
     fallos.push("El mensaje privado es demasiado largo para Instagram. Acórtalo.");
+  if (a.soloSeguidores && (!a.avisoSeguir.trim() || a.avisoSeguir.length > MAX_SEGUIR))
+    fallos.push(`Escribe el mensaje para pedir que te sigan, de hasta ${MAX_SEGUIR} letras.`);
   if (!a.postId) fallos.push("Elige la publicación donde funcionará.");
   return fallos;
 }
@@ -101,6 +114,9 @@ export function paraGuardar(a: Ajustes, modo: Modo) {
     wholeWordMatch: true,
     keywords: [modo === "pruebas" ? PALABRA_PRUEBA : palabra],
     dmMessage: componerPrivado(a.privado, a.enlace),
+    requireFollow: a.soloSeguidores,
+    followPromptMessage: a.soloSeguidores ? a.avisoSeguir.trim() : null,
+    followPromptButtonLabel: a.soloSeguidores ? BOTON_SEGUIR : null,
     publicReplyEnabled: Boolean(publico),
     publicReplyMessages: publico ? [publico] : [],
     isActive: modo !== "apagada",

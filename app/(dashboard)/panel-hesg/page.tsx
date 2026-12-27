@@ -9,13 +9,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  CAMPANAS, PALABRA_PRUEBA, leerAjustes, modoDe, paraGuardar, revisar, simular,
+  BOTON_SEGUIR, CAMPANAS, MAX_SEGUIR, TEXTO_SEGUIR, PALABRA_PRUEBA, leerAjustes, modoDe, paraGuardar, revisar, simular,
   type Ajustes, type Campana, type Modo,
 } from "@/lib/hesg/campana";
 
 interface Guardada {
   id: string; name: string; goal: string | null; keywords: string[]; dmMessage: string;
-  publicReplyMessage: string | null; postId: string | null; postUrl: string | null; isActive: boolean;
+  publicReplyMessage: string | null; postId: string | null; postUrl: string | null; requireFollow: boolean; followPromptMessage: string | null; isActive: boolean;
 }
 interface Registro {
   id: string; automationId: string; commenterName: string | null; commentText: string; status: string;
@@ -89,6 +89,7 @@ function Panel({ campana }: { campana: Campana }) {
       .then((mia) => setAjustes(mia ? leerAjustes(mia) : {
         palabra: campana.palabra, privado: campana.privado, publico: campana.publico,
         enlace: window.location.origin + campana.guia, postId: null, postUrl: null,
+        soloSeguidores: true, avisoSeguir: TEXTO_SEGUIR,
       }))
       .catch((e: Error) => setAvisos([`No se han podido leer los datos: ${e.message}`])), 0);
     fetch("/api/health", { cache: "no-store" }).then((r) => r.json()).then(setSalud).catch(() => setSalud(null));
@@ -203,6 +204,15 @@ function Panel({ campana }: { campana: Campana }) {
                   <textarea className={`${campo} mt-1`} rows={11} value={ajustes.privado} onChange={(e) => cambia({ privado: e.target.value })} />
                   <span className="mt-1 block text-xs font-normal text-muted">Deja {"{enlace}"} donde quieras que aparezca la guía.</span>
                 </label>
+                <label className="flex items-start gap-2 text-sm font-medium">
+                  <input type="checkbox" className="mt-0.5" checked={ajustes.soloSeguidores} onChange={(e) => cambia({ soloSeguidores: e.target.checked })} />
+                  <span>Solo para seguidores<span className="mt-1 block text-xs font-normal text-muted">Instagram no dice quién te sigue hasta que la persona toca un botón. Por eso recibe antes un mensaje con el botón «{BOTON_SEGUIR}».</span></span>
+                </label>
+                {ajustes.soloSeguidores && (
+                  <label className="block text-sm font-medium">Mensaje para pedir que te sigan
+                    <textarea className={`${campo} mt-1`} rows={7} maxLength={MAX_SEGUIR} value={ajustes.avisoSeguir} onChange={(e) => cambia({ avisoSeguir: e.target.value })} />
+                  </label>
+                )}
                 <label className="block text-sm font-medium">Respuesta pública
                   <textarea className={`${campo} mt-1`} rows={2} value={ajustes.publico} onChange={(e) => cambia({ publico: e.target.value })} />
                   <span className="mt-1 block text-xs font-normal text-muted">Déjala vacía si no quieres responder en público.</span>
@@ -221,7 +231,8 @@ function Panel({ campana }: { campana: Campana }) {
               <div className="mt-4 space-y-3 text-sm">
                 <p className="font-medium text-success">✓ Coincide. Se enviaría esto:</p>
                 {prueba.publico && <div className="rounded border border-border bg-background p-3"><b className="block text-xs text-muted">Respuesta pública</b>{prueba.publico}</div>}
-                <div className="whitespace-pre-wrap break-words rounded border border-border bg-background p-3"><b className="block text-xs text-muted">Mensaje privado</b>{prueba.privado}</div>
+                {ajustes?.soloSeguidores && <div className="whitespace-pre-wrap break-words rounded border border-border bg-background p-3"><b className="block text-xs text-muted">Primero, el botón para seguidores</b>{ajustes.avisoSeguir}<span className="mt-2 block font-medium">[ {BOTON_SEGUIR} ]</span></div>}
+                <div className="whitespace-pre-wrap break-words rounded border border-border bg-background p-3"><b className="block text-xs text-muted">{ajustes?.soloSeguidores ? "Después, si te sigue" : "Mensaje privado"}</b>{prueba.privado}</div>
               </div>
             ) : <p className="mt-4 text-sm text-muted">No coincide: no se enviaría nada.</p>)}
           </section>

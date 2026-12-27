@@ -2,7 +2,7 @@ import { createHmac } from "crypto";
 import { existsSync } from "fs";
 import { describe, expect, it, vi } from "vitest";
 import {
-  CAMPANAS, MAX_BYTES, PALABRA_PRUEBA, componerPrivado, leerAjustes, modoDe, paraGuardar, revisar, simular,
+  BOTON_SEGUIR, CAMPANAS, MAX_BYTES, MAX_SEGUIR, PALABRA_PRUEBA, TEXTO_SEGUIR, componerPrivado, leerAjustes, modoDe, paraGuardar, revisar, simular,
   type Ajustes,
 } from "@/lib/hesg/campana";
 import { parseCommentEvents, verifyWebhookSignature } from "@/lib/meta/webhook";
@@ -11,7 +11,7 @@ import { matchKeywords } from "@/lib/utils/keyword-matcher";
 const enlace = "https://ejemplo.test/guia.pdf";
 const base: Ajustes = {
   palabra: CAMPANAS[0].palabra, privado: CAMPANAS[0].privado, publico: CAMPANAS[0].publico,
-  enlace, postId: "17900000000000001", postUrl: "https://www.instagram.com/reel/abc/",
+  enlace, soloSeguidores: true, avisoSeguir: TEXTO_SEGUIR, postId: "17900000000000001", postUrl: "https://www.instagram.com/reel/abc/",
 };
 
 describe("palabra clave GUÍA", () => {
@@ -56,6 +56,16 @@ describe("modos", () => {
     const k = guardar("pruebas").keywords;
     expect(matchKeywords("GUÍA", k, true).matched).toBe(false);
     expect(matchKeywords(PALABRA_PRUEBA.toLowerCase(), k, true).matched).toBe(true);
+  });
+  it("con «solo seguidores» pide seguir antes y sin él lo guarda apagado", () => {
+    expect(guardar("activa")).toMatchObject({ requireFollow: true, followPromptMessage: TEXTO_SEGUIR, followPromptButtonLabel: BOTON_SEGUIR });
+    expect(TEXTO_SEGUIR.length).toBeLessThanOrEqual(MAX_SEGUIR);
+    expect(BOTON_SEGUIR.length).toBeLessThanOrEqual(20);
+    expect(TEXTO_SEGUIR).not.toContain("http");
+    const libre = { ...base, soloSeguidores: false };
+    expect(paraGuardar(libre, "activa")).toMatchObject({ requireFollow: false, followPromptMessage: null });
+    expect(revisar({ ...base, avisoSeguir: " " })).toHaveLength(1);
+    expect(revisar({ ...libre, avisoSeguir: " " })).toEqual([]);
   });
   it("nunca se aplica a todas las publicaciones", () => {
     expect(guardar("activa")).toMatchObject({ matchAnyPost: false, matchAnyWord: false, postId: base.postId });

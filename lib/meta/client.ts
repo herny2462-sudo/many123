@@ -685,6 +685,24 @@ export async function getConversations(
   throw new Error("Instagram conversation pagination exceeded its safety limit");
 }
 
+/** The latest messages of the 25 most recently active conversations, newest first. */
+export async function getRecentInbox(
+  auth: MetaAuth,
+  igUserId: string
+): Promise<InstagramConversation[]> {
+  const url = new URL(`${instagramGraphBase(auth)}/${igUserId}/conversations`);
+  url.searchParams.set("platform", "instagram");
+  url.searchParams.set("fields", "messages.limit(5){id,created_time,from,message}");
+  url.searchParams.set("limit", "25");
+  const page = await handleResponse<{ data?: InstagramConversation[] }>(
+    await fetch(url.toString(), {
+      headers: { Authorization: `Bearer ${tokenOf(auth)}` },
+      signal: AbortSignal.timeout(10_000),
+    })
+  );
+  return page.data ?? [];
+}
+
 /**
  * The messages in a conversation, with content. Meta only returns full details
  * for the 20 most recent messages, newest first.

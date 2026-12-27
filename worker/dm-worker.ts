@@ -2,6 +2,7 @@ import { createDMWorker } from "@/lib/queue/dm-worker";
 import { recordWorkerHeartbeat } from "@/lib/ops/worker-health";
 import { reconcileComments } from "@/lib/polling/comment-reconciler";
 import { attachPendingNextReels } from "@/lib/automation/attach-next-reel";
+import { cargarEsperas, consultarPulsaciones } from "@/lib/polling/button-tap-poller";
 import os from "node:os";
 
 const worker = createDMWorker();
@@ -48,10 +49,33 @@ async function poll() {
 setTimeout(() => void poll(), 10_000);
 const pollTimer = setInterval(() => void poll(), POLL_INTERVAL_MS);
 
+// Pulsaciones del botón de seguidores que Meta no avisa. 0 lo desactiva.
+const TAP_POLL_MS = Number(process.env.BUTTON_TAP_POLL_MS ?? 20_000);
+
+async function pulsaciones(tarea: () => Promise<number>) {
+  try {
+    const n = await tarea();
+    if (n > 0) console.log(`[DM Worker] ${tarea.name}: ${n}`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("[DM Worker] Button tap polling failed:", message);
+  }
+}
+
+const tapTimers =
+  TAP_POLL_MS > 0
+    ? [
+        setTimeout(() => void pulsaciones(cargarEsperas), 3_000),
+        setInterval(() => void pulsaciones(cargarEsperas), POLL_INTERVAL_MS),
+        setInterval(() => void pulsaciones(consultarPulsaciones), TAP_POLL_MS),
+      ]
+    : [];
+
 async function shutdown(signal: string) {
   console.log(`[DM Worker] ${signal} received, closing worker`);
   clearInterval(heartbeatTimer);
   clearInterval(pollTimer);
+  tapTimers.forEach((t) => clearInterval(t));
   await worker.close();
   process.exit(0);
 }

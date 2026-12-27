@@ -55,6 +55,7 @@ import {
   reserveWorkspaceDMSend,
 } from "@/lib/billing/usage";
 import { recordWorkerAlert } from "@/lib/ops/worker-health";
+import { esperarPulsacion } from "@/lib/polling/button-tap-poller";
 import {
   buildTrackedUrl,
   renderMessageWithTracking,
@@ -774,6 +775,12 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           payload: `followcheck:${automation.id}`,
           postId: mediaId,
         });
+        esperarPulsacion(
+          automation.instagramAccount,
+          commenterId,
+          automation.id,
+          automation.followPromptButtonLabel || "i'm following"
+        );
       } else if (automation.trackedLinks.length > 0) {
         // Try button template first; if Meta rejects it, fall back to inline links.
         const bodyText =

@@ -36,6 +36,16 @@ export const CAMPANAS = [
     privado:
       "¡Hola! 👋 Gracias por interesarte en HESGMARKETING.\n\nAquí tienes la guía gratuita «Que suene a ti».\n\n📘 DESCARGA TU GUÍA AQUÍ:\n{enlace}\n\nEmpieza por buscar tres mensajes que hayas escrito tú.\n¡Gracias por seguir HESGMARKETING!",
   },
+  {
+    id: "whatsapp-solo",
+    nombre: "Guía gratis · Tu WhatsApp contesta solo",
+    guia: "/campanas/whatsapp-solo/guia-hesgmarketing-tu-whatsapp-contesta-solo.pdf",
+    palabra: "GUÍA",
+    publico:
+      "¡Gracias por tu interés! Te hemos enviado un mensaje privado con la guía. 😊",
+    privado:
+      "¡Hola! 👋 Gracias por interesarte en HESGMARKETING.\n\nAquí tienes la guía gratuita «Tu WhatsApp contesta solo».\n\n📘 DESCARGA TU GUÍA AQUÍ:\n{enlace}\n\nEmpieza por el mensaje de bienvenida: copia el primero y cámbiale el nombre.\n¡Gracias por seguir HESGMARKETING!",
+  },
 ] as const;
 
 export type Campana = (typeof CAMPANAS)[number];

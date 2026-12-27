@@ -1018,6 +1018,37 @@ async function sendPostbackOnce({
   }
 }
 
+// Varios toques seguidos, o un toque nuevo mientras se vuelve a mirar el
+// anterior, acaban en varias entregas casi a la vez. Durante este tiempo solo
+// sale una; pasado el plazo, tocar de nuevo vuelve a enviarla.
+const REVEAL_COOLDOWN_MS = 5 * 60_000;
+const revealKey = (automationId: string, userId: string) =>
+  `reveal_recent:${automationId}:${userId}`;
+
+async function reserveReveal(
+  automationId: string,
+  userId: string,
+  operationId: string
+): Promise<boolean> {
+  try {
+    const redis = getRedisConnection();
+    const key = revealKey(automationId, userId);
+    const first = await redis.set(key, operationId, "PX", REVEAL_COOLDOWN_MS, "NX");
+    // El reintento de la misma entrega conserva su reserva.
+    return first === "OK" || (await redis.get(key)) === operationId;
+  } catch (error) {
+    // Mejor una guía repetida que ninguna.
+    console.log("[DM Worker] Reveal cooldown unavailable:", formatError(error));
+    return true;
+  }
+}
+
+async function releaseReveal(automationId: string, userId: string): Promise<void> {
+  try {
+    await getRedisConnection().del(revealKey(automationId, userId));
+  } catch {}
+}
+
 // Tells someone whose "I'm following" tap is being re-checked that it is being
 // looked at, so the chat does not sit silent while Instagram catches up with
 // the follow. Opt-in through FOLLOW_RECHECK_ACK_MESSAGE, and best-effort: it
@@ -1103,8 +1134,8 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
     return;
   }
 
-  // Duplicate sends are enabled: every button tap re-sends the reveal
-  // instead of only firing once per person.
+  // A later tap re-sends the reveal instead of only firing once per person;
+  // the follow gate collapses bursts of taps (see reserveReveal).
   const dedupeId = `reveal:${userId}`;
 
   if (fallback) {
@@ -1270,6 +1301,13 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
     }
   }
 
+  if (
+    automation.requireFollow &&
+    !(await reserveReveal(automation.id, userId, operationId))
+  ) {
+    return;
+  }
+
   const usage = await reserveWorkspaceDMSend(automation.workspaceId);
   if (!usage.allowed) {
     await prisma.dmLog.upsert({
@@ -1358,10 +1396,13 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
     });
   } catch (originalError) {
     const error = classifySendError(originalError);
-    if (isConfirmedSendRejection(error)) await releaseWorkspaceDMReservation(
-      automation.workspaceId,
-      usage.periodStart,
-    );
+    if (isConfirmedSendRejection(error)) {
+      await releaseWorkspaceDMReservation(
+        automation.workspaceId,
+        usage.periodStart,
+      );
+      if (automation.requireFollow) await releaseReveal(automation.id, userId);
+    }
 
     // The read fallback is speculative: it only runs when the user read the
     // opening DM and never tapped the button, which means they never messaged

@@ -2007,6 +2007,51 @@ describe("DM Worker — follow-gate re-check", () => {
   });
 });
 
+describe("DM Worker — entrega única tras el botón de seguidores", () => {
+  const gated = { ...mockAutomation, requireFollow: true, trackedLinks: [] };
+  const tap = (mid: string) =>
+    createMockPostbackJob({ instagramAccountId: "ig_456", userId: "commenter_999", payload: "followcheck:auto_789", mid });
+  let guardado: Map<string, string>;
+
+  beforeEach(() => {
+    guardado = new Map();
+    vi.mocked(getRedisConnection).mockReturnValue({
+      set: async (k: string, v: string) => (guardado.has(k) ? null : (guardado.set(k, v), "OK")),
+      get: async (k: string) => guardado.get(k) ?? null,
+      del: async (k: string) => guardado.delete(k),
+    } as never);
+    mockPrisma.automation.findFirst.mockResolvedValue(gated);
+    mockGetUserFollowStatus.mockResolvedValue(true);
+  });
+
+  it("dos toques casi a la vez entregan una sola guía", async () => {
+    await Promise.all([getProcessor()(tap("m1")), getProcessor()(tap("m2"))]);
+    expect(mockSendDirectMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("pasado el plazo, tocar de nuevo vuelve a enviarla", async () => {
+    await getProcessor()(tap("m1"));
+    guardado.clear();
+    await getProcessor()(tap("m3"));
+    expect(mockSendDirectMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it("si Redis falla, la guía sale igualmente", async () => {
+    vi.mocked(getRedisConnection).mockReturnValue({ set: async () => { throw new Error("sin conexión"); } } as never);
+    await getProcessor()(tap("m1"));
+    expect(mockSendDirectMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("un rechazo confirmado libera la reserva para el reintento", async () => {
+    const { MetaApiError } = await import("@/lib/meta/client");
+    mockSendDirectMessage.mockRejectedValueOnce(new MetaApiError(100, undefined, undefined, "rechazado"));
+    await expect(getProcessor()(tap("m1"))).rejects.toThrow();
+    expect(guardado.size).toBe(0);
+    await getProcessor()(tap("m1"));
+    expect(mockSendDirectMessage).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("DM Worker — follow re-check acknowledgement", () => {
   const gated = { ...mockAutomation, requireFollow: true, trackedLinks: [] };
   const tap = {

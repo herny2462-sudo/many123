@@ -23,6 +23,23 @@ describe("palabra clave GUÍA", () => {
   });
 });
 
+describe("campaña CLAUDE", () => {
+  const c = CAMPANAS.find((x) => x.id === "ayudantes-claude")!;
+  const a: Ajustes = { ...base, palabra: c.palabra, privado: c.privado, publico: c.publico };
+  it.each(["CLAUDE", "claude", "Claude!!", "Quiero la guía, Claude 😊"])("reconoce «%s»", (t) => {
+    expect(simular(t, a).coincide).toBe(true);
+  });
+  it.each(["guia", "claudia", "Claudete", "me gusta"])("ignora «%s»", (t) => {
+    expect(simular(t, a).coincide).toBe(false);
+  });
+  it("no se mezcla con la campaña GUÍA y nace apagada y solo para seguidores", () => {
+    expect(simular("claude", base).coincide).toBe(false);
+    expect(new Set(CAMPANAS.map((x) => x.nombre)).size).toBe(CAMPANAS.length);
+    expect(modoDe(null)).toBe("apagada");
+    expect(paraGuardar(a, "apagada")).toMatchObject({ isActive: false, requireFollow: true });
+  });
+});
+
 describe("mensajes", () => {
   it("pone el enlace y cabe en el límite de Instagram", () => {
     for (const c of CAMPANAS) {

@@ -1152,9 +1152,8 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
   // Follow-gate: before revealing the link, verify the user follows. On a
   // `followcheck:` tap a non-follower gets the prompt again (no quota spent);
   // on a read fallback a non-follower is silently skipped — the gate must not
-  // be bypassable by just reading the DM and waiting. On a tap, following or
-  // unverifiable (null) falls through and delivers the link — fail-open so a
-  // real follower is never trapped.
+  // be bypassable by just reading the DM and waiting. On a tap, only a
+  // confirmed follow delivers the link.
   if ((isFollowCheck || fallback) && automation.requireFollow) {
     const follows = await getUserFollowStatus({
       context: accessToken,
@@ -1165,7 +1164,12 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
     // "User consent is required", i.e. null), so failing open here handed the
     // link to anyone who read the opening DM and waited, follower or not.
     if (fallback && follows !== true) return;
-    if (follows === false) {
+    // Sin un «sí» de Instagram no hay guía: lo no verificable (null) se vuelve a
+    // mirar y, si sigue igual, recibe otra vez el aviso. Zernio conserva su
+    // comportamiento porque a menudo no informa de este dato.
+    const rejected =
+      accessToken.provider === "ZERNIO" ? follows === false : follows !== true;
+    if (rejected) {
       if (fallback) return;
 
       // A tap on an opening-DM button is not a claim to follow — most people

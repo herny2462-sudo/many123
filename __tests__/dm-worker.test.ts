@@ -1853,9 +1853,9 @@ describe("durable Zernio postback delivery", () => {
 describe("DM Worker — follow-gate re-check", () => {
   const gated = { ...mockAutomation, requireFollow: true, trackedLinks: [] };
 
-  it("re-checks a first false follow later instead of rejecting the tap", async () => {
+  it.each([false, null])("re-checks a first %s follow later instead of rejecting the tap", async (status) => {
     mockPrisma.automation.findFirst.mockResolvedValue(gated);
-    mockGetUserFollowStatus.mockResolvedValue(false);
+    mockGetUserFollowStatus.mockResolvedValue(status);
 
     await getProcessor()(
       createMockPostbackJob({
@@ -1875,9 +1875,19 @@ describe("DM Worker — follow-gate re-check", () => {
     );
   });
 
-  it("prompts and records the rejection when the last re-check still finds no follow", async () => {
+  it("delivers the link on a confirmed follow", async () => {
     mockPrisma.automation.findFirst.mockResolvedValue(gated);
-    mockGetUserFollowStatus.mockResolvedValue(false);
+    mockGetUserFollowStatus.mockResolvedValue(true);
+    await getProcessor()(
+      createMockPostbackJob({ instagramAccountId: "ig_456", userId: "commenter_999", payload: "followcheck:auto_789" })
+    );
+    expect(mockSendDirectMessage).toHaveBeenCalledTimes(1);
+    expect(mockSendDirectMessageWithButton).not.toHaveBeenCalled();
+  });
+
+  it.each([false, null])("prompts, without the link, when the last re-check still reads %s", async (status) => {
+    mockPrisma.automation.findFirst.mockResolvedValue(gated);
+    mockGetUserFollowStatus.mockResolvedValue(status);
 
     await getProcessor()(
       createMockPostbackJob({
@@ -1890,6 +1900,7 @@ describe("DM Worker — follow-gate re-check", () => {
     );
 
     expect(mockSendDirectMessageWithButton).toHaveBeenCalledTimes(1);
+    expect(mockSendDirectMessage).not.toHaveBeenCalled();
     expect(mockPrisma.operationalEvent.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
